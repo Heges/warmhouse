@@ -1,0 +1,118 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title C4 Container: warmhouse
+
+Person(user, "Пользователь", "Управляет устройствами умного дома, настраивает сценарии и просматривает телеметрию")
+
+System_Boundary(smartHomeDomain, "Умный дом") {
+    Container(WebApplication, "Web Application", "SPA / React", "Пользовательский интерфейс")
+    Container(ApiGateway, "API Gateway", "C# ASP.NET Web API", "Единая точка входа для клиентских приложений")
+    Container(DeviceGateway, "Device Gateway", "C# ASP.NET Web API / MQTT adapter", "Принимает телеметрию от устройств партнеров, нормализует сообщения и доставляет команды устройствам")
+
+    Container(AccountManagement, "Управление пользователями и домами", "C# ASP.NET Web API", "Управляет пользователями, домами, правами доступа и ролями")
+    Container(DeviceManagement, "Управление устройствами", "C# ASP.NET Web API", "Регистрирует устройства, привязывает их к домам, хранит типы устройств и состояние подключения")
+    Container(TelemetryService, "Telemetry Service", "C# ASP.NET Web API / Kafka Consumer", "Собирает и предоставляет телеметрию устройств: текущие значения, историю, события и агрегаты")
+    Container(ScenarioManagement, "Scenario Management", "C# ASP.NET Web API / Kafka Consumer", "Хранит и исполняет пользовательские сценарии автоматизации на основе событий")
+    Container(CameraService, "Camera Service", "C# ASP.NET Web API", "Управляет камерами, потоками наблюдения, записями и событиями движения")
+    Container(HeatingControl, "Управление отоплением", "C# ASP.NET Web API", "Управляет отоплением: включение, отключение, целевые значения, настройки и состояние")
+    Container(LightingControl, "Управление освещением", "C# ASP.NET Web API", "Управляет освещением: включение, выключение, режимы, настройки и состояние")
+    Container(GateControl, "Управление воротами", "C# ASP.NET Web API", "Управляет воротами: открыть, закрыть, настройки и состояние")
+    Container(NotificationManagement, "Управление уведомлениями", "C# ASP.NET Web API / Kafka Consumer", "Получает события от других контекстов, отправляет уведомления и хранит историю")
+
+    ContainerQueue(Kafka, "Kafka", "Apache Kafka", "Брокер сообщений и event streaming platform для внутренней асинхронной интеграции")
+
+    ContainerDb(AccountDb, "Account DB", "PostgreSQL", "Данные пользователей, домов, ролей и прав доступа")
+    ContainerDb(DeviceDb, "Device DB", "PostgreSQL", "Каталог устройств, привязки к домам, типы устройств и состояние подключения")
+    ContainerDb(TelemetryDb, "Telemetry DB", "PostgreSQL / TimescaleDB", "История телеметрии, текущие значения и агрегаты")
+    ContainerDb(ScenarioDb, "Scenario DB", "PostgreSQL", "Правила автоматизации, условия, действия и настройки сценариев")
+    ContainerDb(CameraDb, "Camera DB / Object Storage", "PostgreSQL + S3-compatible storage", "Метаданные камер, записи, снимки и ссылки на видеоданные")
+    ContainerDb(HeatingDb, "Heating DB", "PostgreSQL", "Настройки, команды и состояние отопления")
+    ContainerDb(LightingDb, "Lighting DB", "PostgreSQL", "Настройки, команды и состояние освещения")
+    ContainerDb(GateDb, "Gate DB", "PostgreSQL", "Настройки, команды и состояние ворот")
+    ContainerDb(NotificationDb, "Notification DB", "PostgreSQL", "История уведомлений и пользовательские настройки доставки")
+}
+
+System_Ext(temperatureSensors, "Датчики температуры", "Партнерские устройства")
+System_Ext(lightDevices, "Устройства освещения", "Партнерские устройства")
+System_Ext(gateDevices, "Приводы ворот", "Партнерские устройства")
+System_Ext(heatingDevices, "Контроллеры отопления", "Партнерские устройства")
+System_Ext(cameraDevices, "Камеры наблюдения", "Партнерские устройства")
+System_Ext(exchangeEmail, "Email Service", "Email services")
+System_Ext(telegramB, "Telegram", "Telegram Bot API")
+
+/' REGION User '/
+Rel(user, WebApplication, "Использует", "HTTPS")
+Rel(WebApplication, ApiGateway, "Вызывает API", "HTTPS/JSON")
+/' END REGION User '/
+
+/' REGION API Gateway '/
+Rel(ApiGateway, AccountManagement, "Маршрутизирует запросы аккаунта, домов и прав доступа", "HTTP API")
+Rel(ApiGateway, DeviceManagement, "Маршрутизирует запросы управления устройствами", "HTTP API")
+Rel(ApiGateway, TelemetryService, "Маршрутизирует запросы просмотра телеметрии", "HTTP API")
+Rel(ApiGateway, ScenarioManagement, "Маршрутизирует запросы настройки сценариев", "HTTP API")
+Rel(ApiGateway, CameraService, "Маршрутизирует запросы наблюдения и управления камерами", "HTTP API")
+Rel(ApiGateway, HeatingControl, "Маршрутизирует запросы управления отоплением", "HTTP API")
+Rel(ApiGateway, LightingControl, "Маршрутизирует запросы управления освещением", "HTTP API")
+Rel(ApiGateway, GateControl, "Маршрутизирует запросы управления воротами", "HTTP API")
+Rel(ApiGateway, NotificationManagement, "Маршрутизирует запросы уведомлений", "HTTP API")
+/' END REGION API Gateway '/
+
+/' REGION Databases '/
+Rel(AccountManagement, AccountDb, "Читает и пишет пользователей, дома и права доступа", "SQL")
+Rel(DeviceManagement, DeviceDb, "Читает и пишет данные устройств", "SQL")
+Rel(TelemetryService, TelemetryDb, "Хранит телеметрию, текущие значения и агрегаты", "SQL")
+Rel(ScenarioManagement, ScenarioDb, "Хранит сценарии автоматизации", "SQL")
+Rel(CameraService, CameraDb, "Хранит метаданные камер и записи наблюдения", "SQL / Object API")
+Rel(HeatingControl, HeatingDb, "Хранит настройки, команды и состояние отопления", "SQL")
+Rel(LightingControl, LightingDb, "Хранит настройки, команды и состояние освещения", "SQL")
+Rel(GateControl, GateDb, "Хранит настройки, команды и состояние ворот", "SQL")
+Rel(NotificationManagement, NotificationDb, "Хранит историю уведомлений и настройки доставки", "SQL")
+/' END REGION Databases '/
+
+/' REGION Device Telemetry '/
+Rel(temperatureSensors, DeviceGateway, "Передают температурные показания", "HTTP API / MQTT")
+Rel(lightDevices, DeviceGateway, "Передают состояние и показатели освещения", "HTTP API / MQTT")
+Rel(gateDevices, DeviceGateway, "Передают состояние ворот", "HTTP API / MQTT")
+Rel(heatingDevices, DeviceGateway, "Передают состояние отопления", "HTTP API / MQTT")
+Rel(cameraDevices, DeviceGateway, "Передают события камер", "HTTP API / MQTT")
+
+Rel(DeviceGateway, Kafka, "Публикует нормализованную телеметрию и события устройств", "Kafka topics")
+Rel(Kafka, TelemetryService, "Доставляет события телеметрии", "Kafka consumer")
+Rel(Kafka, HeatingControl, "Доставляет события состояния отопления", "Kafka consumer")
+Rel(Kafka, LightingControl, "Доставляет события состояния освещения", "Kafka consumer")
+Rel(Kafka, GateControl, "Доставляет события состояния ворот", "Kafka consumer")
+Rel(Kafka, CameraService, "Доставляет события камер", "Kafka consumer")
+/' END REGION Device Telemetry '/
+
+/' REGION Commands '/
+Rel(ScenarioManagement, HeatingControl, "Создает команды отопления по сценариям", "HTTP API")
+Rel(ScenarioManagement, LightingControl, "Создает команды освещения по сценариям", "HTTP API")
+Rel(ScenarioManagement, GateControl, "Создает команды ворот по сценариям", "HTTP API")
+Rel(HeatingControl, DeviceGateway, "Передает команды контроллерам отопления", "Internal HTTP API")
+Rel(LightingControl, DeviceGateway, "Передает команды устройствам освещения", "Internal HTTP API")
+Rel(GateControl, DeviceGateway, "Передает команды приводам ворот", "Internal HTTP API")
+Rel(DeviceGateway, heatingDevices, "Доставляет команды отопления", "HTTP API / MQTT")
+Rel(DeviceGateway, lightDevices, "Доставляет команды освещения", "HTTP API / MQTT")
+Rel(DeviceGateway, gateDevices, "Доставляет команды ворот", "HTTP API / MQTT")
+/' END REGION Commands '/
+
+/' REGION Domain Events and Notifications '/
+Rel(AccountManagement, Kafka, "Публикует события аккаунтов и домов", "Kafka topics")
+Rel(DeviceManagement, Kafka, "Публикует события регистрации и привязки устройств", "Kafka topics")
+Rel(TelemetryService, Kafka, "Публикует обработанные события телеметрии", "Kafka topics")
+Rel(HeatingControl, Kafka, "Публикует события команд и состояния отопления", "Kafka topics")
+Rel(LightingControl, Kafka, "Публикует события команд и состояния освещения", "Kafka topics")
+Rel(GateControl, Kafka, "Публикует события команд и состояния ворот", "Kafka topics")
+Rel(CameraService, Kafka, "Публикует события наблюдения", "Kafka topics")
+Rel(Kafka, ScenarioManagement, "Доставляет события для проверки условий сценариев", "Kafka consumer")
+Rel(Kafka, NotificationManagement, "Доставляет события для уведомлений", "Kafka consumer")
+
+Rel(NotificationManagement, exchangeEmail, "Отправляет email-уведомления", "SMTP")
+Rel(NotificationManagement, telegramB, "Отправляет Telegram-уведомления", "Telegram Bot API")
+Rel(exchangeEmail, user, "Доставляет email-уведомления", "SMTP")
+Rel(telegramB, user, "Доставляет Telegram-уведомления", "Telegram Bot API")
+/' END REGION Domain Events and Notifications '/
+
+SHOW_LEGEND()
+@enduml

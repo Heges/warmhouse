@@ -1,0 +1,456 @@
+openapi: 3.0.3
+info:
+  title: WarmHouse Public API
+  version: 1.0.0
+
+tags:
+  - name: Device Management
+    description: Device catalog and device metadata
+  - name: Gate Control
+    description: Gate commands and gate state management
+  - name: Telemetry Service
+    description: Telemetry read model
+  - name: Scenario Management
+    description: User automation scenarios
+
+paths:
+  /api/v1/houses/{houseId}/devices:
+    get:
+      tags:
+        - Device Management
+      summary: Get devices assigned to a house
+      operationId: getHouseDevices
+      parameters:
+        - $ref: "#/components/parameters/HouseId"
+      responses:
+        "200":
+          description: Devices assigned to the house
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Device"
+              examples:
+                success:
+                  value:
+                    items:
+                      - id: "9c2ef7e1-b7d5-4f3d-9ef3-23df1f5e4b01"
+                        houseId: "2b35f6d4-f9f2-4d2d-9c7e-75c1783d7c10"
+                        deviceType: "gate_controller"
+                        serialNumber: "GATE-001"
+                        name: "Garage gate"
+                        status: "online"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/devices/{deviceId}:
+    get:
+      tags:
+        - Device Management
+      summary: Get device metadata
+      operationId: getDeviceById
+      parameters:
+        - $ref: "#/components/parameters/DeviceId"
+      responses:
+        "200":
+          description: Device metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+              examples:
+                success:
+                  value:
+                    id: "9c2ef7e1-b7d5-4f3d-9ef3-23df1f5e4b01"
+                    houseId: "2b35f6d4-f9f2-4d2d-9c7e-75c1783d7c10"
+                    deviceType: "gate_controller"
+                    serialNumber: "GATE-001"
+                    name: "Garage gate"
+                    status: "online"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/houses/{houseId}/gates/{gateDeviceId}/commands:
+    post:
+      tags:
+        - Gate Control
+      summary: Create a gate command
+      operationId: createGateCommand
+      parameters:
+        - $ref: "#/components/parameters/HouseId"
+        - name: gateDeviceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GateCommandRequest"
+            examples:
+              openGate:
+                value:
+                  commandType: "open"
+      responses:
+        "202":
+          description: Gate command accepted for delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GateCommandResponse"
+              examples:
+                accepted:
+                  value:
+                    commandId: "6e6ddf47-02aa-4f1a-b651-c862fcb3f7a2"
+                    status: "created"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Command cannot be executed because of the current gate state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                conflict:
+                  value:
+                    code: "gate_state_conflict"
+                    message: "Gate is already opening"
+
+  /api/v1/devices/{deviceId}/telemetry:
+    get:
+      tags:
+        - Telemetry Service
+      summary: Get device telemetry history
+      operationId: getDeviceTelemetry
+      parameters:
+        - $ref: "#/components/parameters/DeviceId"
+        - name: metricCode
+          in: query
+          required: false
+          schema:
+            type: string
+          example: "temperature"
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Telemetry points
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TelemetryData"
+              examples:
+                success:
+                  value:
+                    items:
+                      - deviceId: "4c4f7c5f-88d0-46f0-a6b8-b13f09926d6a"
+                        metricCode: "temperature"
+                        value: 21.7
+                        unit: "celsius"
+                        recordedAt: "2026-05-02T10:15:30Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/scenarios:
+    post:
+      tags:
+        - Scenario Management
+      summary: Create an automation scenario
+      operationId: createScenario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateScenarioRequest"
+            examples:
+              closeGateAtNight:
+                value:
+                  houseId: "2b35f6d4-f9f2-4d2d-9c7e-75c1783d7c10"
+                  name: "Close gate at night"
+                  conditions:
+                    - sourceDeviceId: "9c2ef7e1-b7d5-4f3d-9ef3-23df1f5e4b01"
+                      metricCode: "gate_position"
+                      operator: "eq"
+                      expectedValue: "open"
+                  actions:
+                    - targetDeviceId: "9c2ef7e1-b7d5-4f3d-9ef3-23df1f5e4b01"
+                      actionType: "close_gate"
+                      payload: {}
+      responses:
+        "201":
+          description: Scenario created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scenario"
+              examples:
+                created:
+                  value:
+                    id: "711b91b2-e461-453e-ae11-737162ad7140"
+                    houseId: "2b35f6d4-f9f2-4d2d-9c7e-75c1783d7c10"
+                    name: "Close gate at night"
+                    isEnabled: true
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+components:
+  parameters:
+    HouseId:
+      name: houseId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Authentication is required or token is invalid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: User has no access to the requested resource
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    Device:
+      type: object
+      required:
+        - id
+        - houseId
+        - deviceType
+        - serialNumber
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        houseId:
+          type: string
+          format: uuid
+        deviceType:
+          type: string
+          example: "gate_controller"
+        serialNumber:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+            - online
+            - offline
+            - disabled
+
+    GateCommandRequest:
+      type: object
+      required:
+        - commandType
+      properties:
+        commandType:
+          type: string
+          enum:
+            - open
+            - close
+
+    GateCommandResponse:
+      type: object
+      required:
+        - commandId
+        - status
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - created
+            - sent
+            - rejected
+            - failed
+
+    TelemetryData:
+      type: object
+      required:
+        - deviceId
+        - metricCode
+        - value
+        - unit
+        - recordedAt
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+        metricCode:
+          type: string
+        value:
+          type: number
+          format: double
+        unit:
+          type: string
+        recordedAt:
+          type: string
+          format: date-time
+
+    CreateScenarioRequest:
+      type: object
+      required:
+        - houseId
+        - name
+        - conditions
+        - actions
+      properties:
+        houseId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        conditions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScenarioCondition"
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScenarioAction"
+
+    Scenario:
+      type: object
+      required:
+        - id
+        - houseId
+        - name
+        - isEnabled
+      properties:
+        id:
+          type: string
+          format: uuid
+        houseId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        isEnabled:
+          type: boolean
+
+    ScenarioCondition:
+      type: object
+      required:
+        - sourceDeviceId
+        - metricCode
+        - operator
+        - expectedValue
+      properties:
+        sourceDeviceId:
+          type: string
+          format: uuid
+        metricCode:
+          type: string
+        operator:
+          type: string
+          enum:
+            - eq
+            - neq
+            - gt
+            - gte
+            - lt
+            - lte
+        expectedValue:
+          type: string
+
+    ScenarioAction:
+      type: object
+      required:
+        - targetDeviceId
+        - actionType
+      properties:
+        targetDeviceId:
+          type: string
+          format: uuid
+        actionType:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string

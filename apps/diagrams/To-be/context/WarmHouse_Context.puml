@@ -1,0 +1,32 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title C4 Context: warmhouse
+
+Person(user, "Пользователь", "Работает с датчиками и просматривает текущую температуру")
+
+System_Boundary(smartHomeDomain, "Умный дом") {
+    System(warmhouse, "Warmhouse", "SaaS-экосистема умного дома")
+}
+
+System_Ext(temperatureSensors, "Датчики температуры", "Устройства", "Источник температурных данных")
+System_Ext(lightSensors, "Датчики света", "Устройства", "Источник данных света")
+System_Ext(gateSensors, "Датчики ворот", "Устройства", "Источник данных ворот")
+System_Ext(heathSensors, "Датчики отопления", "Устройства", "Источник данных отопления")
+/' REGION User '/
+Rel(user, warmhouse, "Создает, обновляет, удаляет датчики", "HTTP API")
+Rel(user, warmhouse, "Просматривает температуру", "HTTP API")
+Rel(user, warmhouse, "Взаимодействует с воротами", "HTTP API")
+Rel(user, warmhouse, "Взаимодействует со светом", "HTTP API")
+Rel(user, warmhouse, "Взаимодействует с отоплением", "HTTP API")
+Rel(user, warmhouse, "Настраивает личный кабинет и данные для работы", "HTTP API")
+Rel(user, warmhouse, "Получает оповещения", "HTTP API")
+/' END REGION User '/
+/' END REGION Notifications '/
+Rel(temperatureSensors, warmhouse, "Передают температурные показания", "HTTP API")
+Rel(lightSensors, warmhouse, "Передают световые показания", "HTTP API")
+Rel(gateSensors, warmhouse, "Передают состояние ворот", "HTTP API")
+Rel(heathSensors, warmhouse, "Передают отопительные показания", "HTTP API")
+
+SHOW_LEGEND()
+@enduml

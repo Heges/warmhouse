@@ -1,0 +1,18 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+title C4 Context: warmhouse
+
+Person(user, "Пользователь", "Подключает датчики и просматривает текущую температуру")
+
+System_Boundary(smartHomeDomain, "Умный дом") {
+    System(monolith, "Умный дом", "Go, REST API", "Управление датчиками и показаниями")
+}
+
+System_Ext(tempSensors, "Датчики температуры", "Устройства", "Источник температурных данных")
+
+Rel(user, monolith, "Создает, обновляет, удаляет датчики; просматривает температуру", "HTTP API")
+Rel(tempSensors, monolith, "Передают температурные показания")
+
+SHOW_LEGEND()
+@enduml

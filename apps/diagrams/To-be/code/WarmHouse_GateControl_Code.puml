@@ -1,0 +1,131 @@
+@startuml
+title UML Code: Gate Control command model
+
+class GateCommandService {
+  +OpenGate(Request: GateCommandRequest): GateCommandResult
+  +CloseGate(Request: GateCommandRequest): GateCommandResult
+  -ValidateCommand(Request: GateCommandRequest): void
+  -EnsureAccess(Context: AccessContext, Device: GateDevice): void
+  -EnsureStateAllows(Command: GateCommandType, State: GateState): void
+}
+
+class GateCommandRequest {
+  +UserId: UUID
+  +HomeId: UUID
+  +GateDeviceId: UUID
+  +CommandType: GateCommandType
+  +RequestedAt: DateTime
+}
+
+class AccessContext {
+  +UserId: UUID
+  +HomeId: UUID
+  +Permissions: Set<GatePermission>
+  +CanManageGate(GateDeviceId: UUID): bool
+}
+
+class GateDevice {
+  +Id: UUID
+  +HomeId: UUID
+  +Status: DeviceStatus
+  +Capabilities: Set<GateCapability>
+}
+
+class GateState {
+  +GateDeviceId: UUID
+  +Position: GatePosition
+  +LastCommandId: UUID
+  +UpdatedAt: DateTime
+}
+
+class GateCommand {
+  +Id: UUID
+  +HomeId: UUID
+  +GateDeviceId: UUID
+  +CommandType: GateCommandType
+  +Status: GateCommandStatus
+  +CreatedBy: UUID
+  +CreatedAt: DateTime
+}
+
+class GateCommandResult {
+  +CommandId: UUID
+  +Status: GateCommandStatus
+}
+
+interface GateRepository {
+  +GetDevice(GateDeviceId: UUID): GateDevice
+  +GetState(GateDeviceId: UUID): GateState
+  +SaveCommand(Command: GateCommand): void
+}
+
+interface AccessContextProvider {
+  +GetAccessContext(UserId: UUID, HomeId: UUID): AccessContext
+}
+
+interface DeviceGatewayClient {
+  +Send(Command: GateCommand): void
+}
+
+enum GateCommandType {
+  Open
+  Close
+}
+
+enum GatePermission {
+  ManageGate
+}
+
+enum GatePosition {
+  Open
+  Closed
+  Opening
+  Closing
+  Unknown
+}
+
+enum GateCommandStatus {
+  Created
+  Sent
+  Rejected
+  Failed
+}
+
+enum DeviceStatus {
+  Online
+  Offline
+  Disabled
+}
+
+enum GateCapability {
+  Open
+  Close
+}
+
+note right of GateCommandType
+  ENUM значения представлены в компактной модели.
+  Если есть требования управления значениями
+  то можно перевести это на классы сформированные со справочников в бд
+end note
+
+GateCommandService --> AccessContextProvider : gets access context
+GateCommandService --> GateRepository : reads state and saves command
+GateCommandService --> DeviceGatewayClient : sends command
+GateCommandService ..> GateCommandRequest : uses
+GateCommandService ..> GateCommandResult : returns
+GateCommandService ..> GateCommand : creates
+
+AccessContextProvider --> AccessContext : returns
+GateRepository --> GateDevice : returns
+GateRepository --> GateState : returns
+
+GateCommandRequest --> GateCommandType
+AccessContext --> GatePermission
+GateDevice --> DeviceStatus
+GateDevice --> GateCapability
+GateState --> GatePosition
+GateCommand --> GateCommandType
+GateCommand --> GateCommandStatus
+GateCommandResult --> GateCommandStatus
+
+@enduml
