@@ -1,0 +1,56 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title C4 Component: Device Gateway
+
+System_Ext(partnerDevices, "Партнерские устройства", "Датчики, контроллеры, камеры, приводы ворот")
+
+Container_Ext(Kafka, "Kafka", "Apache Kafka", "Брокер сообщений для телеметрии и доменных событий")
+Container_Ext(DeviceManagement, "Управление устройствами", "Go, REST API", "Регистрирует устройства, хранит привязки к домам и типы устройств")
+Container_Ext(HeatingControl, "Управление отоплением", "C# ASP.NET Web API", "Создает команды для контроллеров отопления")
+Container_Ext(LightingControl, "Управление освещением", "C# ASP.NET Web API", "Создает команды для устройств освещения")
+Container_Ext(GateControl, "Управление воротами", "C# ASP.NET Web API", "Создает команды для приводов ворот")
+Container_Ext(CameraService, "Camera Service", "C# ASP.NET Web API", "Управляет камерами и событиями наблюдения")
+
+Container_Boundary(deviceGatewayBoundary, "Device Gateway") {
+    Component(DeviceGatewayApi, "Device Gateway API", "ASP.NET Web API / MQTT endpoint", "Принимает телеметрию от устройств и команды от внутренних сервисов")
+    Component(Observability, "Observability", "Logging / Metrics / Tracing", "Пишет логи, метрики и trace-id для входящих запросов")
+    Component(AuthenticationMiddleware, "Device & Service Authentication Middleware", "Middleware", "Проверяет сертификаты, токены устройств и учетные данные внутренних сервисов")
+    Component(DeviceContextMiddleware, "Device Context Resolver", "Middleware", "Определяет партнера, устройство, дом, владельца и права на выполнение операции")
+    Component(RequestRouterValidator, "Request Router / Validator", "Middleware", "Проверяет формат запроса и направляет его в поток телеметрии или команд")
+    Component(DeviceRegistryClient, "Device Registry Client", "HTTP client / Cache", "Получает регистрацию устройства, привязку к дому, тип устройства и поддерживаемый протокол")
+    Component(MessageNormalizer, "Message Normalizer", "Component", "Преобразует сообщения разных производителей в единый внутренний формат")
+    Component(TelemetryProducer, "Telemetry Producer", "Kafka Producer", "Публикует нормализованную телеметрию и события устройств в Kafka")
+    Component(CommandRouter, "Command Router", "Component", "Выбирает устройство, протокол и способ доставки команды")
+    Component(DeviceProtocolAdapter, "Device Protocol Adapter", "HTTP / MQTT / WebSocket adapter", "Доставляет команды конкретным устройствам партнеров")
+}
+
+/' REGION Incoming requests '/
+Rel(partnerDevices, DeviceGatewayApi, "Передают телеметрию и события", "HTTP / MQTT")
+Rel(HeatingControl, DeviceGatewayApi, "Передает команду отопления", "Internal HTTP API")
+Rel(LightingControl, DeviceGatewayApi, "Передает команду освещения", "Internal HTTP API")
+Rel(GateControl, DeviceGatewayApi, "Передает команду ворот", "Internal HTTP API")
+Rel(CameraService, DeviceGatewayApi, "Передает команду камере", "Internal HTTP API")
+Rel(DeviceGatewayApi, Observability, "Пишет логи, метрики и trace-id", "In-process")
+Rel(DeviceGatewayApi, AuthenticationMiddleware, "Передает входящий запрос", "In-process")
+Rel(AuthenticationMiddleware, DeviceContextMiddleware, "Передает аутентифицированный запрос", "In-process")
+Rel(DeviceContextMiddleware, DeviceRegistryClient, "Запрашивает контекст устройства и дома", "In-process")
+Rel(DeviceRegistryClient, DeviceManagement, "Запрашивает метаданные устройства", "HTTP API")
+Rel(DeviceContextMiddleware, RequestRouterValidator, "Передает запрос с контекстом устройства и дома", "In-process")
+/' END REGION Incoming requests '/
+
+/' REGION Telemetry flow '/
+Rel(RequestRouterValidator, MessageNormalizer, "Направляет телеметрию и события устройств", "In-process")
+Rel(MessageNormalizer, TelemetryProducer, "Передает нормализованное событие", "In-process")
+Rel(TelemetryProducer, Kafka, "Публикует событие устройства", "Kafka topic")
+/' END REGION Telemetry flow '/
+
+/' REGION Command flow '/
+Rel(RequestRouterValidator, CommandRouter, "Направляет команды управления устройствами", "In-process")
+Rel(CommandRouter, DeviceRegistryClient, "Получает протокол и адрес устройства", "In-process")
+Rel(CommandRouter, DeviceProtocolAdapter, "Передает команду и параметры доставки", "In-process")
+Rel(DeviceProtocolAdapter, partnerDevices, "Доставляет команду устройству", "HTTP / MQTT / WebSocket")
+/' END REGION Command flow '/
+
+SHOW_LEGEND()
+@enduml

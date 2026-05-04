@@ -1,0 +1,55 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title C4 Component: Gate Control
+
+Container_Ext(ApiGateway, "API Gateway", "C# ASP.NET Web API", "Единая точка входа для клиентских приложений")
+Container_Ext(AccountManagement, "Управление пользователями и домами", "C# ASP.NET Web API", "Источник прав доступа, домов, пользователей и ролей")
+Container_Ext(DeviceManagement, "Управление устройствами", "Go, REST API", "Источник данных о привязке устройств к домам и типах устройств")
+Container_Ext(DeviceGateway, "Device Gateway", "C# ASP.NET Web API / MQTT adapter", "Доставляет команды конкретным устройствам")
+Container_Ext(Kafka, "Kafka", "Apache Kafka", "Брокер сообщений для доменных событий и обновления локальных проекций")
+ContainerDb_Ext(GateDb, "Gate DB", "PostgreSQL", "Настройки, команды и состояние ворот")
+
+Container_Boundary(gateControlBoundary, "Gate Control") {
+    Component(GateApi, "Gate API", "ASP.NET Web API", "Принимает запросы управления воротами")
+    Component(Observability, "Observability", "Logging / Metrics / Tracing", "Пишет логи, метрики и trace-id для запросов")
+    Component(AccessMiddleware, "Authentication & Authorization Middleware", "Middleware", "Проверяет токен пользователя, доверенный запрос от внутреннего сервиса и право управлять воротами выбранного дома")
+
+    Component(AccessContextCache, "Access Context Cache", "In-memory / Redis cache", "Локальная проекция прав пользователя, домов и ролей")
+    Component(DeviceContextCache, "Device Context Cache", "In-memory / Redis cache", "Локальная проекция привязки ворот к дому и возможностей устройства")
+    Component(LocalCacheUpdateService, "Local Cache Update Service", "Kafka Consumer", "Обновляет локальные кэши по событиям Account Management и Device Management")
+
+    Component(GateCommandService, "Gate Command Service", "Application Service", "Валидирует команду, проверяет состояние ворот и создает команды открытия или закрытия")
+    Component(GateRepository, "Gate Repository", "Repository", "Читает и сохраняет настройки, команды и состояние ворот")
+    Component(DeviceGatewayClient, "Device Gateway Client", "HTTP client", "Передает валидированные команды в Device Gateway")
+    Component(GateEventProducer, "Gate Event Producer", "Kafka Producer", "Публикует события команд и состояния ворот")
+}
+
+/' REGION Request flow '/
+Rel(ApiGateway, GateApi, "Передает запрос управления воротами", "HTTP API")
+Rel(GateApi, Observability, "Пишет логи, метрики и trace-id", "In-process")
+Rel(GateApi, AccessMiddleware, "Передает входящий запрос", "In-process")
+Rel(AccessMiddleware, AccessContextCache, "Проверяет доступ пользователя к дому", "In-process")
+Rel(AccessMiddleware, DeviceContextCache, "Проверяет, что ворота принадлежат выбранному дому", "In-process")
+Rel(AccessMiddleware, GateCommandService, "Передает разрешенную команду", "In-process")
+/' END REGION Request flow '/
+
+/' REGION Command execution '/
+Rel(GateCommandService, GateRepository, "Читает состояние и сохраняет команду", "In-process")
+Rel(GateRepository, GateDb, "Читает и пишет настройки, команды и состояние ворот", "SQL")
+Rel(GateCommandService, DeviceGatewayClient, "Передает команду открытия или закрытия ворот", "In-process")
+Rel(DeviceGatewayClient, DeviceGateway, "Доставляет команду устройству ворот", "Internal HTTP API")
+Rel(GateCommandService, GateEventProducer, "Передает событие команды или изменения состояния", "In-process")
+Rel(GateEventProducer, Kafka, "Публикует событие GateCommandCreated / GateStateChanged", "Kafka topic")
+/' END REGION Command execution '/
+
+/' REGION Context updates '/
+Rel(AccountManagement, Kafka, "Публикует события изменения пользователей, домов и прав", "Kafka topic")
+Rel(DeviceManagement, Kafka, "Публикует события привязки устройств к домам", "Kafka topic")
+Rel(Kafka, LocalCacheUpdateService, "Доставляет события для обновления локального контекста", "Kafka consumer")
+Rel(LocalCacheUpdateService, AccessContextCache, "Обновляет права пользователей и домов", "In-process")
+Rel(LocalCacheUpdateService, DeviceContextCache, "Обновляет привязку ворот к дому и capabilities", "In-process")
+/' END REGION Context updates '/
+
+SHOW_LEGEND()
+@enduml

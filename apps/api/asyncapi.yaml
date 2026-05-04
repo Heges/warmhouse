@@ -1,0 +1,207 @@
+asyncapi: 2.6.0
+info:
+  title: WarmHouse Events API
+  version: 1.0.0
+  description: >
+    Kafka event contracts for asynchronous integration between WarmHouse microservices.
+
+channels:
+  device.telemetry.received:
+    description: Normalized telemetry received from partner devices through Device Gateway.
+    publish:
+      operationId: publishDeviceTelemetryReceived
+      summary: Device Gateway publishes normalized telemetry.
+      message:
+        $ref: "#/components/messages/DeviceTelemetryReceived"
+    subscribe:
+      operationId: consumeDeviceTelemetryReceived
+      summary: Telemetry Service and Scenario Management consume device telemetry.
+      message:
+        $ref: "#/components/messages/DeviceTelemetryReceived"
+
+  account.access.changed:
+    description: User, house, role, or access rights changed in Account Management.
+    publish:
+      operationId: publishAccountAccessChanged
+      summary: Account Management publishes access context changes.
+      message:
+        $ref: "#/components/messages/AccountAccessChanged"
+    subscribe:
+      operationId: consumeAccountAccessChanged
+      summary: Control services update local access context caches.
+      message:
+        $ref: "#/components/messages/AccountAccessChanged"
+
+  device.binding.changed:
+    description: Device was assigned to a house, removed from a house, or its metadata changed.
+    publish:
+      operationId: publishDeviceBindingChanged
+      summary: Device Management publishes device binding changes.
+      message:
+        $ref: "#/components/messages/DeviceBindingChanged"
+    subscribe:
+      operationId: consumeDeviceBindingChanged
+      summary: Control services and Device Gateway update local device context caches.
+      message:
+        $ref: "#/components/messages/DeviceBindingChanged"
+
+components:
+  messages:
+    DeviceTelemetryReceived:
+      name: DeviceTelemetryReceived
+      title: Device telemetry received
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/DeviceTelemetryReceivedPayload"
+      examples:
+        - name: temperatureTelemetry
+          payload:
+            eventId: "edaf07bb-7fe6-4327-9c86-28c8d099521e"
+            deviceId: "4c4f7c5f-88d0-46f0-a6b8-b13f09926d6a"
+            houseId: "2b35f6d4-f9f2-4d2d-9c7e-75c1783d7c10"
+            metricCode: "temperature"
+            value: 21.7
+            unit: "celsius"
+            recordedAt: "2026-05-02T10:15:30Z"
+            receivedAt: "2026-05-02T10:15:31Z"
+
+    AccountAccessChanged:
+      name: AccountAccessChanged
+      title: Account access changed
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/AccountAccessChangedPayload"
+      examples:
+        - name: memberRoleChanged
+          payload:
+            eventId: "36a9189f-466a-42d1-a5bf-f9cf4f7078ff"
+            userId: "b0e61fb0-37b7-4f70-9ff2-5e890d913b03"
+            houseId: "2b35f6d4-f9f2-4d2d-9c7e-75c1783d7c10"
+            roleCode: "owner"
+            changeType: "updated"
+            occurredAt: "2026-05-02T10:16:00Z"
+
+    DeviceBindingChanged:
+      name: DeviceBindingChanged
+      title: Device binding changed
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/DeviceBindingChangedPayload"
+      examples:
+        - name: deviceAssigned
+          payload:
+            eventId: "9d54be75-4937-4bd7-a4c8-545af7eb8463"
+            deviceId: "9c2ef7e1-b7d5-4f3d-9ef3-23df1f5e4b01"
+            houseId: "2b35f6d4-f9f2-4d2d-9c7e-75c1783d7c10"
+            deviceType: "gate_controller"
+            status: "online"
+            changeType: "assigned"
+            occurredAt: "2026-05-02T10:17:00Z"
+
+  schemas:
+    DeviceTelemetryReceivedPayload:
+      type: object
+      required:
+        - eventId
+        - deviceId
+        - houseId
+        - metricCode
+        - value
+        - unit
+        - recordedAt
+        - receivedAt
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        deviceId:
+          type: string
+          format: uuid
+        houseId:
+          type: string
+          format: uuid
+        metricCode:
+          type: string
+        value:
+          type: number
+        unit:
+          type: string
+        recordedAt:
+          type: string
+          format: date-time
+        receivedAt:
+          type: string
+          format: date-time
+
+    AccountAccessChangedPayload:
+      type: object
+      required:
+        - eventId
+        - userId
+        - houseId
+        - roleCode
+        - changeType
+        - occurredAt
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        houseId:
+          type: string
+          format: uuid
+        roleCode:
+          type: string
+          examples:
+            - owner
+            - member
+            - guest
+        changeType:
+          type: string
+          enum:
+            - created
+            - updated
+            - removed
+        occurredAt:
+          type: string
+          format: date-time
+
+    DeviceBindingChangedPayload:
+      type: object
+      required:
+        - eventId
+        - deviceId
+        - houseId
+        - deviceType
+        - status
+        - changeType
+        - occurredAt
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        deviceId:
+          type: string
+          format: uuid
+        houseId:
+          type: string
+          format: uuid
+        deviceType:
+          type: string
+        status:
+          type: string
+          enum:
+            - online
+            - offline
+            - disabled
+        changeType:
+          type: string
+          enum:
+            - assigned
+            - updated
+            - removed
+        occurredAt:
+          type: string
+          format: date-time

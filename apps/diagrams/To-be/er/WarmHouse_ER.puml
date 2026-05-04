@@ -1,0 +1,180 @@
+@startuml
+title WarmHouse logical ER diagram
+
+hide circle
+skinparam linetype ortho
+
+package "Account Management" {
+  entity "User" as User {
+    * Id : UUID <<PK>>
+    --
+    Email : string
+    Name : string
+    Status : string
+    CreatedAt : DateTime
+  }
+
+  entity "House" as House {
+    * Id : UUID <<PK>>
+    --
+    OwnerUserId : UUID
+    Name : string
+    Address : string
+    TimeZone : string
+    CreatedAt : DateTime
+  }
+
+  entity "HouseMember" as HouseMember {
+    * Id : UUID <<PK>>
+    --
+    UserId : UUID <<FK>>
+    HouseId : UUID <<FK>>
+    RoleId : UUID <<FK>>
+    Status : string
+    CreatedAt : DateTime
+  }
+
+  entity "Role" as Role {
+    * Id : UUID <<PK>>
+    --
+    Code : string
+    Name : string
+  }
+}
+
+package "Device Management" {
+  entity "Device" as Device {
+    * Id : UUID <<PK>>
+    --
+    HouseId : UUID
+    DeviceTypeId : UUID <<FK>>
+    SerialNumber : string
+    PartnerId : UUID
+    Name : string
+    Status : string
+    CreatedAt : DateTime
+  }
+
+  entity "DeviceType" as DeviceType {
+    * Id : UUID <<PK>>
+    --
+    Code : string
+    Name : string
+    Protocol : string
+  }
+}
+
+package "Telemetry Service" {
+  entity "TelemetryData" as TelemetryData {
+    * Id : UUID <<PK>>
+    --
+    DeviceId : UUID
+    MetricCode : string
+    Value : decimal
+    Unit : string
+    RecordedAt : DateTime
+  }
+}
+
+package "Scenario Management" {
+  entity "Scenario" as Scenario {
+    * Id : UUID <<PK>>
+    --
+    HouseId : UUID
+    Name : string
+    IsEnabled : bool
+    CreatedBy : UUID
+    CreatedAt : DateTime
+  }
+
+  entity "ScenarioCondition" as ScenarioCondition {
+    * Id : UUID <<PK>>
+    --
+    ScenarioId : UUID <<FK>>
+    SourceDeviceId : UUID
+    MetricCode : string
+    Operator : string
+    ExpectedValue : string
+  }
+
+  entity "ScenarioAction" as ScenarioAction {
+    * Id : UUID <<PK>>
+    --
+    ScenarioId : UUID <<FK>>
+    TargetDeviceId : UUID
+    ActionType : string
+    Payload : json
+  }
+}
+
+package "Gate Control" {
+  entity "GateState" as GateState {
+    * Id : UUID <<PK>>
+    --
+    GateDeviceId : UUID
+    Position : string
+    LastCommandId : UUID
+    UpdatedAt : DateTime
+  }
+
+  entity "GateCommand" as GateCommand {
+    * Id : UUID <<PK>>
+    --
+    HouseId : UUID
+    GateDeviceId : UUID
+    CommandType : string
+    Status : string
+    CreatedBy : UUID
+    CreatedAt : DateTime
+  }
+}
+
+package "Notification Management" {
+  entity "Notification" as Notification {
+    * Id : UUID <<PK>>
+    --
+    UserId : UUID
+    HouseId : UUID
+    Type : string
+    Status : string
+    Message : string
+    CreatedAt : DateTime
+  }
+
+  entity "NotificationPreference" as NotificationPreference {
+    * Id : UUID <<PK>>
+    --
+    UserId : UUID
+    Channel : string
+    Destination : string
+    IsEnabled : bool
+  }
+}
+
+User ||--o{ House : пользователь является владельцем дома
+User ||--o{ HouseMember : пользователь имеет доступ к дому через запись участника дома
+House ||--o{ HouseMember : дом имеет необходимых участников
+Role ||--o{ HouseMember : роль назначена участнику дома
+
+DeviceType ||--o{ Device : тип устройства
+
+House ||..o{ Device : логическая ссылка HouseId
+Device ||..o{ TelemetryData : логическая ссылка DeviceId
+House ||..o{ Scenario : логическая ссылка HouseId
+Scenario ||--o{ ScenarioCondition
+Scenario ||--o{ ScenarioAction
+Device ||..o{ ScenarioCondition : логическая ссылка SourceDeviceId
+Device ||..o{ ScenarioAction : логическая ссылка TargetDeviceId
+Device ||..o{ GateState : логическая ссылка GateDeviceId
+Device ||..o{ GateCommand : логическая ссылка GateDeviceId
+User ||..o{ GateCommand : логическая ссылка CreatedBy
+User ||..o{ Notification : логическая ссылка UserId
+User ||..o{ NotificationPreference : логическая ссылка UserId
+House ||..o{ Notification : логическая ссылка HouseId
+
+note bottom
+  Каждый микросервис имеет собственную базу данных или схему
+  Пересечение по контексту отображается пунктирной линией и представлено логическими ссылками на id между контекстами.
+end note
+
+@enduml

@@ -192,3 +192,34 @@ build/
 
 tmp/
 task-*
+
+### Codex / AI agent local instructions ###
+AGENTS.md
+AGENTS.MD
+
+### Microsoft Visual Studio / .NET ###
+.vs/
+**/.vs/
+[Bb]in/
+[Oo]bj/
+**/[Bb]in/
+**/[Oo]bj/
+*.user
+*.rsuser
+*.suo
+*.userosscache
+*.sln.docstates
+*.ncrunch*
+*.dotCover
+*.coverage
+*.coveragexml
+TestResults/
+**/TestResults/
+.vstest/
+*.trx
+
+### Visual Studio Docker tooling ###
+*.dcproj
+*.dtbcache.json
+docker-compose.vs.debug.yml
+docker-compose.vs.release.yml

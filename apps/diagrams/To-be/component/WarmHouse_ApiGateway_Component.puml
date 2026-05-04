@@ -1,0 +1,46 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title C4 Component: API Gateway
+
+Container_Ext(WebApplication, "Web Application", "SPA / React", "Пользовательский интерфейс")
+Container_Ext(AccountManagement, "Управление пользователями и домами", "C# ASP.NET Web API", "Пользователи, дома, роли и права доступа")
+Container_Ext(DeviceManagement, "Управление устройствами", "Go, REST API", "Регистрация и привязка устройств")
+Container_Ext(TelemetryService, "Telemetry Service", "C# ASP.NET Web API", "Просмотр текущей и исторической телеметрии")
+Container_Ext(ScenarioManagement, "Scenario Management", "C# ASP.NET Web API", "Настройка сценариев автоматизации")
+Container_Ext(CameraService, "Camera Service", "C# ASP.NET Web API", "Наблюдение и управление камерами")
+Container_Ext(HeatingControl, "Управление отоплением", "C# ASP.NET Web API", "Команды и состояние отопления")
+Container_Ext(LightingControl, "Управление освещением", "C# ASP.NET Web API", "Команды и состояние освещения")
+Container_Ext(GateControl, "Управление воротами", "C# ASP.NET Web API", "Команды и состояние ворот")
+Container_Ext(NotificationManagement, "Управление уведомлениями", "C# ASP.NET Web API", "История и настройки уведомлений")
+
+Container_Boundary(apiGatewayBoundary, "API Gateway") {
+    Component(PublicApi, "Public API", "HTTPS / JSON API", "Принимает запросы клиентских приложений")
+    Component(AuthenticationMiddleware, "Authentication & Authorization Middleware", "Middleware", "Проверяет токены доступа и Определяет пользователя, дом и права доступа")
+    Component(RequestServiceMiddleware, "Request Router / Validator", "Middleware", "Проверяет формат и обязательные параметры запроса и Выбирает целевой микросервис по маршруту и операции")
+    Component(ServiceClients, "Service Clients", "HTTP clients", "Инкапсулирует вызовы внутренних микросервисов")
+    Component(Observability, "Observability", "Logging / Metrics / Tracing", "Пишет логи, метрики для запросов")
+}
+
+/' REGION Internal logic map '/
+Rel(WebApplication, PublicApi, "Вызывает API", "HTTPS/JSON")
+Rel(PublicApi, Observability, "Пишет логи, метрики", "In-process")
+Rel(PublicApi, AuthenticationMiddleware, "Получает запрос и получает контекстные данные пользователя через Cookie, JWT токены.", "In-process")
+Rel(AuthenticationMiddleware, RequestServiceMiddleware, "Передает запрос с контекстом пользователя и дома", "In-process")
+Rel(RequestServiceMiddleware, ServiceClients, "Передает валидный запрос и вызывает нужный клиент сервиса", "In-process")
+/' END Internal logic map '/
+
+/' REGION External responces '/
+Rel(ServiceClients, AccountManagement, "Вызывает API пользователей и домов", "HTTP API")
+Rel(ServiceClients, AccountManagement, "Получает контекст пользователя и дома", "HTTP API / Cache")
+Rel(ServiceClients, DeviceManagement, "Вызывает API устройств", "HTTP API")
+Rel(ServiceClients, TelemetryService, "Вызывает API телеметрии", "HTTP API")
+Rel(ServiceClients, ScenarioManagement, "Вызывает API сценариев", "HTTP API")
+Rel(ServiceClients, CameraService, "Вызывает API камер", "HTTP API")
+Rel(ServiceClients, HeatingControl, "Вызывает API отопления", "HTTP API")
+Rel(ServiceClients, LightingControl, "Вызывает API освещения", "HTTP API")
+Rel(ServiceClients, GateControl, "Вызывает API ворот", "HTTP API")
+Rel(ServiceClients, NotificationManagement, "Вызывает API уведомлений", "HTTP API")
+/' END External responces '/
+SHOW_LEGEND()
+@enduml
